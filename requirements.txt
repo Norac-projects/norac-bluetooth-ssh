@@ -1,0 +1,5 @@
+# dbus-fast: pure-python asyncio D-Bus, talks to BlueZ (MIT license)
+dbus-fast>=2.21.0
+
+# bcrypt: password hashing (Apache-2.0 license)
+bcrypt>=4.1.0
