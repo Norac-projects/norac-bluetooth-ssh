@@ -1,148 +1,146 @@
 # Norac Bluetooth SSH
 
-**Locked out of your Raspberry Pi? Get a real shell over Bluetooth. No network required.**
+**Locked out of your Raspberry Pi? No Wi-Fi, no problem.** Get an interactive shell over Bluetooth, straight from your phone. No router, network connection, keyboard, or HDMI cable required. 🥔
 
-You moved the Pi to a new flat and it's still hunting for the old wifi. You fat-fingered
-a netplan file over SSH and watched the connection die mid-save. The router handed out a
-different subnet and now nothing answers on the old address.
+You moved your Pi to a new place and it is still looking for the old Wi-Fi. You edited a network config, saved it, and watched your SSH session disappear. Maybe the router changed its mind about the Pi's IP address.
 
-The board is sitting right there, blinking away, perfectly healthy — and completely
-unreachable. So you go dig out a keyboard and an HDMI cable, or you pull the SD card.
+The board is still there, happily blinking away. It just refuses to talk to you.
 
-Not anymore. Pair your phone once, and you have a way in from across the room.
+Usually, this is where you go looking for a keyboard, a screen, or an SD-card reader. Not anymore. Pair your phone once, open a terminal app, and you have another way in.
 
-```
+```text
  ███╗   ██╗ ██████╗ ██████╗  █████╗  ██████╗
  ████╗  ██║██╔═══██╗██╔══██╗██╔══██╗██╔════╝
  ██╔██╗ ██║██║   ██║██████╔╝███████║██║
  ██║╚██╗██║██║   ██║██╔══██╗██╔══██║██║
- ██║ ╚████║╚██████╔╝██║  ██║██║  ██║╚██████╗
+ ██║ ╚████║╚██████╗██║  ██║██║  ██║╚██████╗
  ╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝╚═╝  ╚═╝ ╚═════╝
               · Bluetooth SSH ·
 ```
 
 ---
 
-## What it actually gives you
+## What it actually does
 
-A **real interactive shell**. Not a command-sending box that echoes results back — an
-honest PTY with a live bash session on the other end. `vim` works. `htop` works. Ctrl+C
-kills the thing you wanted it to kill. Tab completion completes.
+Norac Bluetooth SSH gives you a **real interactive shell**, not a box that sends commands and prints their output. It creates a live pseudo-terminal (PTY) on the Pi and bridges it to your Bluetooth connection.
 
-It runs as a systemd service, sits quietly in the background, and waits for the day you
-need it.
+That means normal terminal behaviour is there: interactive commands, arrow keys, Ctrl+C, tab completion, and full-screen tools such as `vim` and `htop`.
+
+The service runs in the background under `systemd`, ready for the day your network decides to become a potato.
+
+> **A small but important distinction:** the project provides a shell over Bluetooth. It does not require a Wi-Fi connection or act as a conventional network-based SSH server.
 
 ## Features
 
-**Two Bluetooth transports at once.** Classic RFCOMM/SPP for Android and laptops, because
-it's fast and it just works. A BLE GATT service using the Nordic UART convention for
-iPhones, because Apple doesn't let apps touch classic serial. Both land in the same
-authenticated shell.
-
-**Password protected.** Stored as a bcrypt hash, never plaintext. Failed attempts get
-exponential backoff instead of a flat lockout, so a guesser slows to a crawl while you
-still get in on the second try after a typo. Optional MAC allow-list on top.
-
-**Quiet by default.** The device isn't discoverable unless you say so. Open a time-limited
-pairing window, add your phone, and it closes itself. Paired devices reconnect silently
-afterwards — still through the password challenge.
-
-**Knows when it isn't needed.** If the box already has a working network, it stops
-advertising itself for new pairings. This is a fallback tool. It behaves like one.
-
-**Runs everywhere Debian runs.** Raspberry Pi OS, DietPi, Armbian, Ubuntu. Config lives in
-plain files under `/etc`, so behaviour is identical across all of them. No distro-specific
-GUI settings tools, no surprises.
-
-**One command, one menu.** `./run.sh` and everything is a numbered option. First run walks
-you through setup. After that it's a live status panel and nine choices.
+- **Two Bluetooth transports.** Classic Bluetooth RFCOMM/SPP for Android and computers, plus BLE GATT using the Nordic UART convention for iPhone and iPad.
+- **One authenticated shell.** Both transports lead to the same password-protected terminal.
+- **Password protection.** Passwords are stored as bcrypt hashes, not plaintext. Failed attempts trigger exponential backoff to make repeated guessing slower.
+- **Optional device allow-list.** Add a MAC-address allow-list for another layer of access control.
+- **Pairing only when you ask for it.** The device is not discoverable by default. Open a time-limited pairing window, pair your device, and let the window close automatically.
+- **Quiet reconnects.** Previously paired devices can reconnect without opening a new discovery window, but they still have to pass the password check.
+- **Network-aware behaviour.** When the Pi already has a working network connection, the service stops advertising for new pairings. This is a fallback route, not another Bluetooth beacon shouting into the void.
+- **A simple management menu.** Setup, service control, pairing, password changes, logs, backups, and uninstall are handled from one launcher.
+- **Debian-based systems.** Raspberry Pi OS, DietPi, Armbian, and Ubuntu are supported environments, provided the requirements below are met.
 
 ## Getting started
 
+Clone the repository and launch the setup menu:
+
 ```bash
-tar xzf norac-bluetooth-ssh.tar.gz
+git clone https://github.com/Norac-projects/norac-bluetooth-ssh.git
 cd norac-bluetooth-ssh
 ./run.sh
 ```
 
-That's it. It asks for `sudo` itself, installs what it needs, and walks you through the
-rest. Full hand-holding version in the [Spud-Proof Guide](SPUD_PROOF_GUIDE.md).
+The launcher requests `sudo` when needed, installs the required dependencies, and guides you through the initial setup.
 
-## Connecting from your phone
-
-**Pairing is not connecting.** This trips up everyone, so it's worth saying plainly: your
-phone's Bluetooth settings screen can only connect audio and keyboard devices. There is no
-system screen anywhere in Android or iOS for a serial connection. Tapping *Connect* there
-does nothing at all, and that's normal.
-
-You need a terminal app. The password prompt appears inside it.
-
-| Platform | App | Notes |
-|---|---|---|
-| Android | [RFTERM](https://github.com/hxxr/rfterm) | Best experience. Real terminal emulation, arrow keys, Ctrl, vim and nano all behave. |
-| Android | Serial Bluetooth Terminal | Easier to install, but line-oriented, so full-screen programs look wrong. |
-| iPhone / iPad | nRF Connect, nRF Toolbox | Goes over BLE. Connect, then open the UART service. |
-| Linux / macOS | `rfcomm` + `screen` | `sudo rfcomm connect /dev/rfcomm0 <mac> 22` then `screen /dev/rfcomm0` |
-
-Menu option **4** prints all of this on the device itself, along with the UUIDs and channel
-number if an app ever asks.
-
-## What's in the menu
-
-```
-  1  Status          what the daemon is doing
-  2  Service         start, stop or restart it
-  3  Pair a device   open a discovery window
-  4  How to connect  which app to use, and why
-  5  Password        change the access password
-  6  Logs            diagnostics and debug mode
-  7  Backup          save or restore settings
-  8  Setup           run the wizard again
-  9  Uninstall       remove everything
-  a  About
-```
-
-The status panel updates live: service state, adapter MAC, which transports came up,
-whether it's currently discoverable and how long is left on the pairing window, and whether
-a session is active.
-
-## Under the hood
-
-Talks to **BlueZ over its D-Bus API** — profile registration, GATT server, LE
-advertising, and a pairing agent. No `sdptool`, which has been deprecated for years. No
-PyBluez, which is GPL and would have poisoned the licence.
-
-Shell sessions come from `pty.fork()` with I/O bridged to the Bluetooth link, which is why
-full-screen programs work properly.
-
-Each transport starts independently. If BLE advertising fails — and on adapters with short
-name budgets it sometimes does — classic Bluetooth keeps running and the daemon logs why
-instead of falling over.
+After setup, run `./run.sh` again whenever you want to manage the service.
 
 ## Requirements
 
-- Python 3.13
-- A Debian-based distro with `apt` and systemd
-- A Bluetooth adapter, built-in or USB
-- Root, because it spawns shells and manages system services
+- Python **3.13**
+- A Debian-based Linux distribution with `apt` and `systemd`
+- A working Bluetooth adapter (built-in or USB)
+- Root privileges for installation, Bluetooth configuration, and service management
 
-Dependencies install themselves on first run.
+Dependencies are installed by the launcher during the first setup.
 
-## Language breakdown
+## Connecting from your phone or computer
 
-| Language | Lines | Share |
-|---|---|---|
-| Python | 2,669 | 99.4% |
-| Shell | 15 | 0.6% |
+Here is the bit that catches people out: **pairing is not the same as opening a serial connection.** Your phone's normal Bluetooth settings screen does not provide a terminal for RFCOMM or BLE UART. Tapping *Connect* there will not open a shell, and that is expected.
 
-27 Python modules, one small shell launcher.
+You need a terminal or Bluetooth UART app. The password prompt appears inside that app.
+
+| Platform | App / tool | Notes |
+| --- | --- | --- |
+| Android | [RFTERM](https://github.com/hxxr/rfterm) | Recommended for a proper interactive terminal, including control keys and full-screen programs. |
+| Android | Serial Bluetooth Terminal | A simpler option. It is more line-oriented, so full-screen terminal programs may not display correctly. |
+| iPhone / iPad | nRF Connect or nRF Toolbox | Connect over BLE and open the Nordic UART service. |
+| Linux / macOS | `rfcomm` and `screen` | Connect to the RFCOMM channel, then open the serial device in a terminal. |
+
+Example on Linux (replace `<mac>` with the Bluetooth address of your Pi):
+
+```bash
+sudo rfcomm connect /dev/rfcomm0 <mac> 22
+```
+
+In another terminal:
+
+```bash
+screen /dev/rfcomm0
+```
+
+The connection details, including the relevant Bluetooth identifiers and channel, are also shown by **menu option 4 — How to connect**.
+
+## The management menu
+
+Run `./run.sh` to open the menu. It provides these options:
+
+| Option | Action | What it does |
+| --- | --- | --- |
+| `1` | Status | Shows what the daemon and Bluetooth transports are doing. |
+| `2` | Service | Starts, stops, or restarts the service. |
+| `3` | Pair a device | Opens a temporary discovery window. |
+| `4` | How to connect | Shows client app guidance and Bluetooth connection details. |
+| `5` | Password | Changes the shell access password. |
+| `6` | Logs | Opens diagnostics and debug options. |
+| `7` | Backup | Saves or restores settings. |
+| `8` | Setup | Runs the setup wizard again. |
+| `9` | Uninstall | Removes the installation. |
+| `a` | About | Displays project information. |
+
+The status panel reports the service state, Bluetooth adapter address, active transports, discoverability, remaining pairing-window time, and whether a shell session is active.
+
+## Under the hood
+
+The project talks to **BlueZ** through its D-Bus API. That covers Bluetooth profile registration, the BLE GATT server, LE advertising, and the pairing agent.
+
+Shell sessions are created with Python's `pty.fork()`. The PTY is bridged to the Bluetooth connection, which is what makes this feel like a proper terminal rather than a stream of text.
+
+The Bluetooth transports start independently. If BLE advertising fails on an adapter with tight advertising-name limits, classic Bluetooth can continue running; the daemon logs the problem instead of taking the whole service down.
+
+The implementation avoids deprecated `sdptool` usage and does not depend on PyBluez.
+
+## Project files
+
+```text
+norac-bluetooth-ssh/
+├── src/                    # Python implementation
+├── requirements.txt        # Python dependencies
+├── run.sh                  # Setup and management launcher
+├── Potato-Protocol.md      # Protocol documentation
+├── THIRD-PARTY-NOTICES.md  # Dependency licence notices
+├── LICENSE                 # MIT licence
+└── README.md
+```
+
+For details about the Bluetooth protocol, see [Potato-Protocol.md](Potato-Protocol.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+This project is released under the **MIT License**. See [LICENSE](LICENSE) for the full text.
 
-Dependencies were chosen so this stays true — every one is permissively licensed. See
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the details.
+Dependency licence information is documented in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 
